@@ -20,6 +20,7 @@ import re
 import socket
 import sys
 import threading
+import time
 import urllib.request
 import webbrowser
 from datetime import datetime
@@ -53,6 +54,16 @@ HOST = "127.0.0.1"
 
 WEEKDAYS = ("seg", "ter", "qua", "qui", "sex", "sab", "dom")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+SHA_RE = re.compile(r"^[0-9a-f]{40}$")
+
+# Verificação de atualizações no GitHub (repositório público, sem autenticação).
+UPDATE_REPO = "papelpexe/Estudar"
+UPDATE_BRANCH = "main"
+UPDATE_REPO_URL = f"https://github.com/{UPDATE_REPO}"
+UPDATE_API_URL = f"https://api.github.com/repos/{UPDATE_REPO}"
+UPDATE_CHECK_TTL = 15 * 60
+UPDATE_ERROR_TTL = 3 * 60
+UPDATE_TIMEOUT = 4.0
 
 
 def load_checklist() -> dict:
@@ -488,6 +499,149 @@ class ProgressStore:
             return {**self.snapshot(), "added": []}
 
 
+# ------------------------------------------------------- update check (GitHub)
+_update_cache: dict[str, object] = {"at": 0.0, "data": None, "ttl": 0.0}
+_update_lock = threading.Lock()
+
+
+def _resolve_git_dir(base_dir: Path | None = None) -> Path | None:
+    base_dir = base_dir or BASE_DIR
+    git_path = base_dir / ".git"
+    try:
+        if git_path.is_dir():
+            return git_path
+        if git_path.is_file():
+            text = git_path.read_text(encoding="utf-8", errors="replace").strip()
+            if text.lower().startswith("gitdir:"):
+                target = Path(text.split(":", 1)[1].strip())
+                return target if target.is_absolute() else (base_dir / target).resolve()
+    except OSError:
+        return None
+    return None
+
+
+def _git_head(base_dir: Path | None = None) -> str | None:
+    """Lê o commit atual do clone sem executar o Git."""
+    git_dir = _resolve_git_dir(base_dir)
+    if git_dir is None:
+        return None
+    try:
+        head = (git_dir / "HEAD").read_text(encoding="utf-8", errors="replace").strip()
+        if not head.startswith("ref:"):
+            head = head.lower()
+            return head if SHA_RE.match(head) else None
+        ref = head.split(":", 1)[1].strip()
+        ref_file = git_dir / ref
+        if ref_file.is_file():
+            sha = ref_file.read_text(encoding="utf-8", errors="replace").strip().lower()
+            return sha if SHA_RE.match(sha) else None
+        packed = git_dir / "packed-refs"
+        if packed.is_file():
+            for line in packed.read_text(encoding="utf-8", errors="replace").splitlines():
+                parts = line.strip().split()
+                if len(parts) == 2 and parts[1] == ref:
+                    sha = parts[0].lower()
+                    return sha if SHA_RE.match(sha) else None
+    except OSError:
+        return None
+    return None
+
+
+def _github_json(url: str) -> dict:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": f"{APP_ID}-update-check",
+            "X-GitHub-Api-Version": "2022-11-28",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=UPDATE_TIMEOUT) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _fetch_latest_commit() -> dict[str, str]:
+    data = _github_json(f"{UPDATE_API_URL}/commits/{UPDATE_BRANCH}")
+    sha = str(data.get("sha", "")).lower() if isinstance(data, dict) else ""
+    if not SHA_RE.match(sha):
+        raise ValueError("resposta inválida do GitHub")
+    commit = data.get("commit") if isinstance(data.get("commit"), dict) else {}
+    message = str(commit.get("message") or "").splitlines()
+    committer = commit.get("committer") if isinstance(commit.get("committer"), dict) else {}
+    return {
+        "sha": sha,
+        "message": (message[0].strip()[:160] if message else ""),
+        "date": str(committer.get("date") or ""),
+    }
+
+
+def _fetch_ahead_by(local: str, remote: str) -> int | None:
+    """Quantos commits o remoto tem a mais que o local (None se não der para saber)."""
+    try:
+        data = _github_json(f"{UPDATE_API_URL}/compare/{local}...{remote}")
+    except Exception:
+        return None
+    ahead = data.get("ahead_by") if isinstance(data, dict) else None
+    return ahead if isinstance(ahead, int) else None
+
+
+def _collect_update_status() -> tuple[dict, float]:
+    local = _git_head()
+    status: dict[str, object] = {
+        "enabled": True,
+        "repo_url": UPDATE_REPO_URL,
+        "checked_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "current": local[:7] if local else None,
+        "latest": None,
+        "latest_message": "",
+        "latest_date": "",
+        "latest_url": UPDATE_REPO_URL,
+        "compare_url": UPDATE_REPO_URL,
+        "update_available": False,
+    }
+    try:
+        remote = _fetch_latest_commit()
+    except Exception as exc:  # sem internet, limite da API, timeout etc.
+        return {**status, "status": "unavailable", "detail": str(exc)[:160]}, UPDATE_ERROR_TTL
+
+    latest = remote["sha"]
+    status.update(
+        {
+            "latest": latest[:7],
+            "latest_message": remote["message"],
+            "latest_date": remote["date"],
+            "latest_url": f"{UPDATE_REPO_URL}/commit/{latest}",
+            "compare_url": f"{UPDATE_REPO_URL}/commit/{latest}",
+        }
+    )
+    if not local:
+        return {**status, "status": "not_git"}, UPDATE_CHECK_TTL
+    if local == latest:
+        return {**status, "status": "up_to_date"}, UPDATE_CHECK_TTL
+
+    status["compare_url"] = f"{UPDATE_REPO_URL}/compare/{local}...{latest}"
+    ahead_by = _fetch_ahead_by(local, latest)
+    if ahead_by is not None and ahead_by <= 0:
+        return {**status, "status": "local_ahead"}, UPDATE_CHECK_TTL
+    return {**status, "status": "update_available", "update_available": True}, UPDATE_CHECK_TTL
+
+
+def check_for_update(force: bool = False) -> dict:
+    now = time.time()
+    with _update_lock:
+        cached = _update_cache.get("data")
+        if (
+            cached is not None
+            and not force
+            and now - float(_update_cache.get("at", 0.0)) < float(_update_cache.get("ttl", 0.0))
+        ):
+            return dict(cached)  # type: ignore[arg-type]
+    data, ttl = _collect_update_status()
+    with _update_lock:
+        _update_cache.update({"at": time.time(), "data": data, "ttl": ttl})
+    return dict(data)
+
+
 # --------------------------------------------------------------------------- app
 def create_app(checklist: dict | None = None) -> Flask:
     checklist = checklist if checklist is not None else load_checklist()
@@ -514,6 +668,22 @@ def create_app(checklist: dict | None = None) -> Flask:
     @app.get("/api/health")
     def health():
         return jsonify({"ok": True, "app": APP_ID, "version": checklist["meta"].get("version", 1)})
+
+    @app.get("/api/update")
+    def api_update():
+        try:
+            return jsonify(check_for_update())
+        except Exception as exc:
+            return jsonify(
+                {
+                    "enabled": True,
+                    "status": "unavailable",
+                    "update_available": False,
+                    "repo_url": UPDATE_REPO_URL,
+                    "detail": str(exc)[:160],
+                    "checked_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                }
+            )
 
     @app.get("/api/data")
     def api_data():

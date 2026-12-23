@@ -8,9 +8,11 @@
     progress: "/api/progress",
     activity: "/api/activity",
     schedule: "/api/schedule",
+    update: "/api/update",
     reset: "/api/reset",
   };
   const STORAGE_KEY = "checklist-enem-2027:subject";
+  const UPDATE_DISMISS_KEY = "checklist-enem-2027:update-dismissed";
   const PLANNER_HASH = "cronograma";
   const ACTION_PART = "action:";
   const TOPIC_PART = "topic:";
@@ -108,6 +110,8 @@
     calendarLegend: $("calendar-legend"),
     dayDetail: $("day-detail"),
     calTooltip: $("cal-tooltip"),
+    updateWrap: $("update-banner-wrap"),
+    updateBanner: $("update-banner"),
   };
 
   // -------------------------------------------------------------------- state
@@ -1670,6 +1674,66 @@
     window.addEventListener("hashchange", handleHashChange);
   }
 
+  // ------------------------------------------------------------------- update
+  function formatCommitDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  }
+
+  function renderUpdateBanner(info) {
+    const url = info.compare_url || info.latest_url || info.repo_url || "";
+    const date = formatCommitDate(info.latest_date);
+    const commitLine = info.latest_message
+      ? `<p class="update-commit">Última mudança: <strong>${esc(info.latest_message)}</strong>${date ? ` · ${esc(date)}` : ""}</p>`
+      : "";
+    el.updateBanner.innerHTML = `
+      <span class="update-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5M5 20h14"></path></svg>
+      </span>
+      <div class="update-text">
+        <p class="update-title">Atualização disponível no GitHub${info.latest ? ` <span class="update-version">${esc(info.latest)}</span>` : ""}</p>
+        <p class="update-desc">Feche este terminal com <kbd>Ctrl+C</kbd> e abra o <strong>iniciar.bat</strong> novamente para baixar a versão nova automaticamente. Seu progresso, calendário e cronograma são preservados.</p>
+        ${commitLine}
+      </div>
+      <div class="update-actions">
+        ${url ? `<a class="update-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Ver no GitHub${EXTERNAL_SVG}</a>` : ""}
+        <button type="button" class="update-dismiss" data-dismiss-update>Dispensar</button>
+      </div>`;
+    el.updateWrap.hidden = false;
+    const dismissBtn = el.updateBanner.querySelector("[data-dismiss-update]");
+    if (dismissBtn) {
+      dismissBtn.addEventListener("click", () => {
+        try {
+          if (info.latest) window.localStorage.setItem(UPDATE_DISMISS_KEY, info.latest);
+        } catch (_) {
+          /* armazenamento indisponível: apenas oculta nesta visita */
+        }
+        el.updateWrap.hidden = true;
+      });
+    }
+  }
+
+  async function checkForUpdates() {
+    try {
+      const response = await fetch(API.update, { cache: "no-store" });
+      if (!response.ok) return;
+      const info = await response.json();
+      if (!info || !info.update_available) return;
+      let dismissed = null;
+      try {
+        dismissed = window.localStorage.getItem(UPDATE_DISMISS_KEY);
+      } catch (_) {
+        dismissed = null;
+      }
+      if (dismissed && dismissed === info.latest) return;
+      renderUpdateBanner(info);
+    } catch (error) {
+      console.debug("Verificação de atualização indisponível:", error);
+    }
+  }
+
   // ---------------------------------------------------------------------- init
 
   async function init() {
@@ -1708,6 +1772,7 @@
       const initialSubject = pickInitialSubject();
       selectSubject(initialSubject, { skipHash: true, noScroll: true });
       if (initialHash === PLANNER_HASH) openPlanner({ noScroll: true });
+      checkForUpdates();
     } catch (error) {
       console.error(error);
       el.loading.hidden = true;

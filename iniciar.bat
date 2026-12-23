@@ -11,6 +11,8 @@ if errorlevel 1 (
   exit /b 1
 )
 
+call "%~dp0atualizar.bat"
+
 python -X utf8 app.py --open
 if errorlevel 1 (
   echo.

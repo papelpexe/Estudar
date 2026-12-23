@@ -12,7 +12,7 @@ Plataforma local de estudos baseada no PDF **Checklist ENEM 2027 – Plataforma 
 
 2. Dê um duplo clique em **`iniciar.bat`**.
 
-   O script inicia o servidor local e abre o navegador em `http://127.0.0.1:5050/`. Para encerrar, pressione `Ctrl+C` na janela do terminal.
+   O script primeiro executa `atualizar.bat`, que verifica e baixa atualizações do GitHub quando a pasta é um clone Git (veja [Atualizações automáticas](#atualizações-automáticas)). Em seguida inicia o servidor local e abre o navegador em `http://127.0.0.1:5050/`. Para encerrar, pressione `Ctrl+C` na janela do terminal.
 
    Também é possível iniciar manualmente:
 
@@ -24,7 +24,7 @@ Plataforma local de estudos baseada no PDF **Checklist ENEM 2027 – Plataforma 
 
    Se a porta padrão (5050) estiver ocupada, o programa tenta as portas seguintes. Se o próprio app já estiver rodando, ele apenas abre o navegador na instância existente.
 
-> É necessário ter internet apenas para abrir os links externos (YouTube e ENEM Wiki). O checklist, a interface e o progresso funcionam localmente.
+> A internet é opcional para usar o checklist: ela é necessária para abrir os links externos (YouTube e ENEM Wiki) e é usada, sem bloquear a inicialização, para verificar e baixar atualizações do projeto.
 
 ## O que a plataforma oferece
 
@@ -89,12 +89,30 @@ Os dois recursos ficam no botão **Cronograma** (ao lado das abas das matérias)
 
 Os três arquivos são gravados com pandas e escrita atômica; se algum CSV estiver corrompido, ele é movido para `data/<arquivo>.corrompido` e recriado.
 
+## Atualizações automáticas
+
+Quem usa o projeto como **clone Git** recebe as novidades sem precisar baixar nada manualmente:
+
+```powershell
+git clone https://github.com/papelpexe/Estudar.git
+cd Estudar
+```
+
+- **Ao abrir (`iniciar.bat` → `atualizar.bat`)**: o script confere se a pasta é um clone Git, executa `git pull --ff-only` na branch atual e mostra o que mudou. Se `requirements.txt` tiver mudado no intervalo, roda `python -m pip install -r requirements.txt`. Se não houver internet, Git instalado, ou se houver alterações locais conflitantes, ele apenas avisa e inicia a versão local normalmente, sem apagar nada.
+- **Aviso na interface**: ao carregar, a página consulta `GET /api/update`. Se o último commit do GitHub estiver à frente do commit local, aparece uma faixa verde **“Atualização disponível no GitHub”** com a mensagem do commit e um link para ver as mudanças. Para aplicar, feche o servidor com `Ctrl+C` e abra `iniciar.bat` de novo — o `atualizar.bat` baixa a atualização e o servidor já sobe na versão nova. O aviso pode ser dispensado e não volta para o mesmo commit.
+- **Sem interferência no progresso**: `data/progress.csv`, `data/activity.csv` e `data/schedule.csv` estão no `.gitignore`, então o `git pull` não os toca. Seus dados de estudo continuam intactos.
+- **API do GitHub**: a checagem usa apenas as rotas públicas `commits/main` e `compare` (tempo limite de 4 s, cache de 15 min; falhas ficam em cache por 3 min e são ignoradas pela interface). Nenhum dado seu é enviado.
+- **Quem baixou um ZIP** não tem a pasta `.git` e não recebe atualização automática; nesse caso, clone o repositório ou baixe uma versão nova. A ausência do Git também é detectada e tratada sem erro.
+- **Ao publicar uma atualização**: basta `git add`, `git commit` e `git push` na branch `main`. Na próxima abertura, os clones baixam a versão nova; quem estiver com o app aberto vê o aviso na interface.
+- Se uma atualização alterar o próprio `iniciar.bat`/`atualizar.bat`, em casos raros o Git pode não conseguir sobrescrever o arquivo em uso no Windows; nesse caso basta abrir `iniciar.bat` uma segunda vez.
+
 ## Estrutura do projeto
 
 ```text
 .
-├── app.py                  # servidor Flask + persistência com pandas + API
-├── iniciar.bat             # inicia o servidor e abre o navegador
+├── app.py                  # servidor Flask + persistência com pandas + API + checagem de atualização
+├── iniciar.bat             # chama atualizar.bat, inicia o servidor e abre o navegador
+├── atualizar.bat           # baixa atualizações via git pull --ff-only (e reinstala dependências se mudarem)
 ├── requirements.txt
 ├── static/
 │   ├── index.html
@@ -117,6 +135,7 @@ Os três arquivos são gravados com pandas e escrita atômica; se algum CSV esti
 | `GET` | `/` | Interface |
 | `GET` | `/api/health` | Verificação do servidor |
 | `GET` | `/api/data` | Checklist completo (matérias, conteúdos, ações e links) |
+| `GET` | `/api/update` | Verifica se o GitHub tem commits à frente do clone local: `{ "status": "up_to_date" \| "update_available" \| "local_ahead" \| "not_git" \| "unavailable", "update_available": bool, "current", "latest", "latest_message", "latest_date", "compare_url", "repo_url", "checked_at" }` |
 | `GET` | `/api/progress` | Progresso atual: `{ "done": { "<content_id>": ["action:videoaula", ...] }, "saved_at": "..." }` |
 | `POST` | `/api/progress` | Marca/desmarca item: `{ "content_id", "part", "done" }` ou conteúdo inteiro: `{ "content_id", "all": true/false }`. A resposta inclui `added` com os eventos de calendário criados. |
 | `GET` | `/api/activity` | Histórico do calendário: `{ "activity": [{ "date", "subject", "content_id", "part" }], "saved_at": "..." }` |
@@ -126,7 +145,7 @@ Os três arquivos são gravados com pandas e escrita atômica; se algum CSV esti
 
 ## Testes
 
-Os testes do backend (ordem do PDF, API, validação, persistência, migração do histórico, calendário, cronograma e recuperação de CSV corrompido) rodam com arquivos temporários, sem afetar o seu progresso:
+Os testes do backend (ordem do PDF, API, validação, persistência, migração do histórico, calendário, cronograma, verificação de atualização e recuperação de CSV corrompido) rodam com arquivos temporários, sem afetar o seu progresso:
 
 ```powershell
 python -X utf8 _research/test_app.py

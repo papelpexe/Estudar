@@ -3,6 +3,7 @@ calendário de atividade e cronograma semanal.
 """
 import io
 import json
+import shutil
 import sys
 import tempfile
 from datetime import date
@@ -355,5 +356,137 @@ with tempfile.TemporaryDirectory() as tmp:
     act = reloaded.get("/api/activity").get_json()["activity"]
     check(len(act) == 1 and act[0]["date"] == today and act[0]["subject"] == "matematica", "histórico é reconstruído de updated_at quando activity.csv não existe")
     check(act_path.exists() and len(pd.read_csv(act_path, dtype=str, keep_default_na=False)) == 1, "activity.csv é regravado com o evento migrado")
+
+# ===========================================================================
+# 5) Verificação de atualizações no GitHub (/api/update)
+# ===========================================================================
+print("== atualização: leitura do commit local sem Git")
+SHA_A = "a" * 40
+SHA_B = "b" * 40
+with tempfile.TemporaryDirectory() as tmp:
+    base = Path(tmp)
+    git_dir = base / ".git"
+    git_dir.mkdir()
+    (git_dir / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    check(app_module._git_head(base) is None, "ref ausente ainda não tem commit")
+    (git_dir / "refs" / "heads").mkdir(parents=True)
+    (git_dir / "refs" / "heads" / "main").write_text(SHA_A + "\n", encoding="utf-8")
+    check(app_module._git_head(base) == SHA_A, "commit lido de .git/refs/heads/main")
+    (git_dir / "refs" / "heads" / "main").unlink()
+    (git_dir / "packed-refs").write_text(f"# pack-refs\n{SHA_B} refs/heads/main\n", encoding="utf-8")
+    check(app_module._git_head(base) == SHA_B, "commit lido de packed-refs")
+    (git_dir / "HEAD").write_text(SHA_A + "\n", encoding="utf-8")
+    check(app_module._git_head(base) == SHA_A, "HEAD destacado (detached) lido")
+    (git_dir / "HEAD").write_text("lixo\n", encoding="utf-8")
+    check(app_module._git_head(base) is None, "HEAD inválido retorna None")
+    shutil.rmtree(git_dir)
+    check(app_module._git_head(base) is None, "pasta sem .git retorna None")
+    other = base / "outro"
+    other.mkdir()
+    (other / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    (other / "refs" / "heads").mkdir(parents=True)
+    (other / "refs" / "heads" / "main").write_text(SHA_A + "\n", encoding="utf-8")
+    (base / ".git").write_text(f"gitdir: {other.as_posix()}\n", encoding="utf-8")
+    check(app_module._git_head(base) == SHA_A, ".git em arquivo (worktree) aponta para o gitdir")
+
+if (app_module.BASE_DIR / ".git").exists():
+    check(app_module._git_head() is not None, "projeto local está em um clone Git")
+
+print("== atualização: estados da checagem")
+real_git_head = app_module._git_head
+real_latest = app_module._fetch_latest_commit
+real_ahead = app_module._fetch_ahead_by
+calls = {"latest": 0, "ahead": 0}
+
+
+def reset_update_cache():
+    app_module._update_cache.update({"at": 0.0, "data": None, "ttl": 0.0})
+
+
+try:
+    app_module._git_head = lambda base_dir=None: SHA_A
+    app_module._fetch_latest_commit = lambda: {"sha": SHA_A, "message": "Atualização", "date": "2026-12-22T12:00:00Z"}
+    reset_update_cache()
+    res = app_module.check_for_update()
+    check(res["status"] == "up_to_date" and res["update_available"] is False, "commit igual ao remoto => up_to_date")
+    check(res["current"] == SHA_A[:7] and res["latest"] == SHA_A[:7], "SHAs curtos no retorno")
+    check(res["repo_url"] == "https://github.com/papelpexe/Estudar", "repo_url do projeto")
+
+    def fake_latest():
+        calls["latest"] += 1
+        return {"sha": SHA_B, "message": "Nova versão", "date": "2026-12-22T12:00:00Z"}
+
+    def fake_ahead(local, remote):
+        calls["ahead"] += 1
+        return 2
+
+    app_module._fetch_latest_commit = fake_latest
+    app_module._fetch_ahead_by = fake_ahead
+    reset_update_cache()
+    res = app_module.check_for_update()
+    check(res["status"] == "update_available" and res["update_available"] is True, "remoto à frente => update_available")
+    check(res["latest_message"] == "Nova versão" and res["latest_date"].endswith("Z"), "mensagem e data do commit remoto")
+    check(res["compare_url"] == f"https://github.com/papelpexe/Estudar/compare/{SHA_A}...{SHA_B}", "link de comparação no GitHub")
+    check(calls == {"latest": 1, "ahead": 1}, "consulta remota feita uma vez")
+    res_cached = app_module.check_for_update()
+    check(res_cached == res and calls == {"latest": 1, "ahead": 1}, "segunda chamada usa cache")
+    app_module.check_for_update(force=True)
+    check(calls["latest"] == 2, "force=True ignora o cache")
+
+    app_module._git_head = lambda base_dir=None: SHA_A
+    app_module._fetch_latest_commit = lambda: {"sha": SHA_B, "message": "Nova versão", "date": ""}
+    app_module._fetch_ahead_by = lambda local, remote: 0
+    reset_update_cache()
+    res = app_module.check_for_update()
+    check(res["status"] == "local_ahead" and res["update_available"] is False, "remoto atrás do local => local_ahead (sem aviso)")
+
+    app_module._fetch_ahead_by = lambda local, remote: None
+    reset_update_cache()
+    res = app_module.check_for_update()
+    check(res["status"] == "update_available", "se a comparação falhar, SHAs diferentes indicam atualização")
+
+    def broken_latest():
+        raise OSError("sem internet")
+
+    app_module._fetch_latest_commit = broken_latest
+    reset_update_cache()
+    res = app_module.check_for_update()
+    check(res["status"] == "unavailable" and res["update_available"] is False and "sem internet" in res["detail"], "falha de rede => unavailable sem erro")
+    check(app_module._update_cache["ttl"] == app_module.UPDATE_ERROR_TTL, "falha fica em cache por menos tempo")
+
+    app_module._git_head = lambda base_dir=None: None
+    app_module._fetch_latest_commit = lambda: {"sha": SHA_B, "message": "Nova versão", "date": ""}
+    reset_update_cache()
+    res = app_module.check_for_update()
+    check(res["status"] == "not_git" and res["update_available"] is False, "pasta sem Git => not_git")
+
+    print("== atualização: rota /api/update")
+    with tempfile.TemporaryDirectory() as tmp:
+        app_module.PROGRESS_FILE = Path(tmp) / "progress.csv"
+        client = app_module.create_app(checklist).test_client()
+        fake_payload = {"status": "update_available", "update_available": True, "latest": "b" * 7, "current": "a" * 7}
+        original_check = app_module.check_for_update
+        app_module.check_for_update = lambda force=False: dict(fake_payload)
+        try:
+            r = client.get("/api/update")
+            check(r.status_code == 200 and r.get_json() == fake_payload, "GET /api/update usa o verificador")
+        finally:
+            app_module.check_for_update = original_check
+
+        def raising_check(force=False):
+            raise RuntimeError("falha inesperada")
+
+        app_module.check_for_update = raising_check
+        try:
+            r = client.get("/api/update")
+            body = r.get_json()
+            check(r.status_code == 200 and body["status"] == "unavailable" and body["update_available"] is False, "erro inesperado em /api/update não derruba a rota")
+        finally:
+            app_module.check_for_update = original_check
+finally:
+    app_module._git_head = real_git_head
+    app_module._fetch_latest_commit = real_latest
+    app_module._fetch_ahead_by = real_ahead
+    reset_update_cache()
 
 print("\nTodos os testes passaram.")
