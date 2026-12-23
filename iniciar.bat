@@ -1,0 +1,20 @@
+@echo off
+setlocal
+chcp 65001 >nul
+cd /d "%~dp0"
+title Checklist ENEM 2027
+
+where python >nul 2>nul
+if errorlevel 1 (
+  echo Python nao encontrado no PATH. Instale o Python 3.10 ou superior e tente novamente.
+  pause
+  exit /b 1
+)
+
+python -X utf8 app.py --open
+if errorlevel 1 (
+  echo.
+  echo O servidor foi encerrado com erro. Verifique as mensagens acima.
+  pause
+)
+endlocal

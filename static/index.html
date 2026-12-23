@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Plataforma local de estudos do Checklist ENEM 2027: 10 matérias, conteúdos e tópicos na ordem do PDF, com links para videoaulas e para o ENEM Wiki, cronograma semanal, calendário de estudos e progresso salvo automaticamente.">
+  <meta name="color-scheme" content="light">
+  <title>Checklist ENEM 2027 · Plataforma de Estudos</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f5e45'/%3E%3Cpath d='M18 33l9 9 19-21' fill='none' stroke='%23fff' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#conteudo">Pular para os conteúdos</a>
+
+  <header class="app-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L21.5 3.5"></path>
+            <path d="M21 12.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10.5"></path>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <p class="eyebrow">Plataforma de Estudos</p>
+          <h1>Checklist ENEM 2027</h1>
+          <p class="brand-sub">10 matérias · 167 conteúdos · 978 tópicos · 668 ações de estudo</p>
+        </div>
+      </div>
+
+      <section class="overall" aria-label="Progresso geral">
+        <div class="overall-top">
+          <div class="overall-info">
+            <p class="overall-label">Progresso geral</p>
+            <p class="overall-count" id="overall-count">Carregando…</p>
+            <p class="overall-contents" id="overall-contents"></p>
+          </div>
+          <strong class="overall-percent" id="overall-percent" aria-hidden="true">0%</strong>
+        </div>
+        <div class="overall-bar" id="overall-progressbar" role="progressbar" aria-label="Progresso geral do checklist" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="overall-fill" id="overall-fill"></div>
+        </div>
+        <div class="overall-foot">
+          <span class="save-status" id="save-status" data-state="saved" role="status" aria-live="polite">
+            <span class="save-dot" aria-hidden="true"></span>
+            <span id="save-label">Salvo automaticamente</span>
+          </span>
+          <span class="overall-hint">Cada marcação é salva na hora</span>
+        </div>
+      </section>
+    </div>
+  </header>
+
+  <nav class="subject-bar" aria-label="Matérias do checklist e cronograma">
+    <div class="container bar-inner">
+      <div class="tabs" id="subject-tabs" role="tablist" aria-label="Matérias"></div>
+      <button type="button" class="planner-tab" id="planner-tab" aria-pressed="false" aria-label="Cronograma semanal e calendário de estudos" title="Cronograma semanal e calendário de estudos">
+        <span class="planner-tab-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3.5" y="5" width="17" height="15.5" rx="3"></rect>
+            <path d="M3.5 10h17M8 3v4M15 3v4M8 13.5h2.2M13.8 13.5H16M8 17h2.2M13.8 17H16"></path>
+          </svg>
+        </span>
+        <span class="planner-tab-text">Cronograma</span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="workspace container" id="conteudo">
+    <div class="loading-panel" id="loading-panel" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <p>Carregando o checklist…</p>
+    </div>
+
+    <div class="error-panel" id="error-panel" hidden>
+      <div class="error-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="9"></circle>
+          <path d="M12 7.5v5.5M12 16.2v.2"></path>
+        </svg>
+      </div>
+      <h2>Não foi possível carregar o checklist</h2>
+      <p id="error-message">Verifique se o servidor local está rodando e tente novamente.</p>
+      <button type="button" class="btn-primary" id="retry-button">Tentar novamente</button>
+    </div>
+
+    <section id="subject-panel" role="tabpanel" aria-labelledby="subject-tab" hidden>
+      <div class="subject-heading">
+        <div class="subject-heading-main">
+          <span class="subject-dot" aria-hidden="true"></span>
+          <div>
+            <p class="subject-area" id="subject-area"></p>
+            <h2 class="subject-title" id="subject-title"></h2>
+            <p class="subject-meta" id="subject-meta"></p>
+          </div>
+        </div>
+        <div class="subject-progress">
+          <div class="subject-progress-top">
+            <span id="subject-fraction">0 de 0 itens</span>
+            <strong id="subject-percent">0%</strong>
+          </div>
+          <div class="subject-progress-track" id="subject-progressbar" role="progressbar" aria-label="Progresso da matéria" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div class="subject-progress-fill" id="subject-fill"></div>
+          </div>
+          <p class="subject-progress-sub" id="subject-contents">0 de 0 conteúdos concluídos</p>
+        </div>
+      </div>
+
+      <div class="toolbar" role="search">
+        <div class="search-field">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.6-3.6"></path>
+          </svg>
+          <input type="search" id="search-input" placeholder="Buscar conteúdo ou tópico nesta matéria" aria-label="Buscar conteúdo ou tópico nesta matéria" autocomplete="off" spellcheck="false">
+        </div>
+
+        <div class="segmented" id="filter-group" role="group" aria-label="Filtrar conteúdos por situação">
+          <button type="button" class="seg-btn is-active" data-filter="all" aria-pressed="true">Todos <span class="seg-count" data-count="all">0</span></button>
+          <button type="button" class="seg-btn" data-filter="pending" aria-pressed="false">Pendentes <span class="seg-count" data-count="pending">0</span></button>
+          <button type="button" class="seg-btn" data-filter="done" aria-pressed="false">Concluídos <span class="seg-count" data-count="done">0</span></button>
+        </div>
+
+        <div class="toolbar-extra">
+          <button type="button" class="ghost-btn" id="expand-all" title="Expandir todos os conteúdos desta matéria">Expandir tudo</button>
+          <button type="button" class="ghost-btn" id="collapse-all" title="Recolher todos os conteúdos desta matéria">Recolher tudo</button>
+        </div>
+      </div>
+
+      <p class="result-summary" id="result-summary" aria-live="polite"></p>
+
+      <div class="content-list" id="content-list"></div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M20 20l-3.6-3.6"></path>
+          </svg>
+        </div>
+        <h3 id="empty-title">Nenhum conteúdo encontrado</h3>
+        <p id="empty-text"></p>
+        <button type="button" class="btn-primary" id="empty-action">Limpar busca e filtros</button>
+      </div>
+    </section>
+
+    <section id="planner-panel" role="region" aria-labelledby="planner-title" hidden>
+      <div class="planner-heading">
+        <div class="planner-heading-main">
+          <span class="planner-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3.5" y="5" width="17" height="15.5" rx="3"></rect>
+              <path d="M3.5 10h17M8 3v4M15 3v4M8 13.5h2.2M13.8 13.5H16M8 17h2.2M13.8 17H16"></path>
+            </svg>
+          </span>
+          <div>
+            <p class="planner-eyebrow">Planejamento e histórico</p>
+            <h2 class="planner-title" id="planner-title">Cronograma semanal e calendário de estudos</h2>
+            <p class="planner-meta">Organize o que pretende estudar em cada dia da semana e veja, no calendário, o que já foi concluído — as cores mostram as matérias estudadas em cada dia.</p>
+          </div>
+        </div>
+      </div>
+
+      <section class="planner-card" aria-labelledby="schedule-title">
+        <header class="planner-card-head">
+          <div class="planner-card-heading">
+            <h3 class="planner-card-title" id="schedule-title">Cronograma semanal</h3>
+            <p class="planner-card-sub">Escolha as matérias que pretende estudar em cada dia da semana. O cronograma é um guia flexível: você pode marcar conteúdos de qualquer matéria em qualquer dia, mesmo fora do planejado.</p>
+          </div>
+          <button type="button" class="ghost-btn" id="clear-schedule" title="Remover todas as matérias planejadas na semana">Limpar cronograma</button>
+        </header>
+
+        <p class="planned-today" id="planned-today" aria-live="polite"></p>
+
+        <div class="schedule-wrap">
+          <table class="schedule-table" id="schedule-table" aria-label="Cronograma semanal: matérias planejadas por dia da semana"></table>
+        </div>
+
+        <p class="schedule-help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v5.5M12 7.6v.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <span>Toque nas células para planejar ou remover uma matéria do dia. As alterações são salvas automaticamente em <code>data/schedule.csv</code>. Em telas pequenas, deslize a tabela para o lado para ver todos os dias.</span>
+        </p>
+      </section>
+
+      <section class="planner-card" aria-labelledby="calendar-title">
+        <header class="planner-card-head">
+          <div class="planner-card-heading">
+            <h3 class="planner-card-title" id="calendar-title">Calendário de estudos</h3>
+            <p class="planner-card-sub">Cada quadradinho é um dia. Quando você conclui ações ou tópicos do checklist, o dia recebe as cores das matérias estudadas — se você estudou Matemática e Química, o dia fica azul e roxo. O registro é automático: não é preciso marcar o dia manualmente.</p>
+          </div>
+        </header>
+
+        <p class="calendar-range" id="calendar-range"></p>
+        <div class="calendar-stats" id="calendar-stats"></div>
+
+        <div class="heatmap-scroll" id="heatmap-scroll" aria-label="Calendário de estudos dos últimos 12 meses">
+          <div class="heatmap" id="heatmap"></div>
+        </div>
+
+        <div class="calendar-legend" id="calendar-legend" aria-label="Legenda de cores das matérias"></div>
+
+        <div class="day-detail" id="day-detail" aria-live="polite"></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="container footer-inner">
+      <div class="footer-text">
+        <p><strong>Como funciona:</strong> marque cada ação de estudo e cada tópico conforme avança — o conteúdo fica <strong>concluído</strong> quando todos os itens dele estão marcados. Use <strong>Marcar conteúdo inteiro</strong> para concluir tudo de uma vez e acompanhe seu ritmo em <strong>Cronograma</strong>.</p>
+        <p class="footer-muted">Videoaulas: links indicados no PDF ou busca no YouTube quando o checklist não indica uma aula. Material didático, exercícios e provas: ENEM Wiki (os links abrem em uma nova aba). Progresso salvo localmente em <code>data/progress.csv</code>, histórico do calendário em <code>data/activity.csv</code> e cronograma em <code>data/schedule.csv</code> com pandas.</p>
+      </div>
+      <button type="button" class="btn-danger-ghost" id="reset-progress">Zerar progresso</button>
+    </div>
+  </footer>
+
+  <div class="cal-tooltip" id="cal-tooltip" role="tooltip" hidden></div>
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
