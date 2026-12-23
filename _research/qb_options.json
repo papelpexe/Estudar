@@ -1,0 +1,398 @@
+{
+ "disciplines": [
+  {
+   "value": "artes",
+   "label": "Artes"
+  },
+  {
+   "value": "biologia",
+   "label": "Biologia"
+  },
+  {
+   "value": "educacao-fisica",
+   "label": "Educação Física"
+  },
+  {
+   "value": "espanhol",
+   "label": "Espanhol"
+  },
+  {
+   "value": "filosofia",
+   "label": "Filosofia"
+  },
+  {
+   "value": "fisica",
+   "label": "Física"
+  },
+  {
+   "value": "geografia",
+   "label": "Geografia"
+  },
+  {
+   "value": "historia",
+   "label": "História"
+  },
+  {
+   "value": "ingles",
+   "label": "Inglês"
+  },
+  {
+   "value": "literatura",
+   "label": "Literatura"
+  },
+  {
+   "value": "matematica",
+   "label": "Matemática"
+  },
+  {
+   "value": "portugues",
+   "label": "Português"
+  },
+  {
+   "value": "quimica",
+   "label": "Química"
+  },
+  {
+   "value": "sociologia",
+   "label": "Sociologia"
+  }
+ ],
+ "contents": [
+  {
+   "value": "mt-algebra-e-funcoes",
+   "label": "Álgebra e funções"
+  },
+  {
+   "value": "mt-analise-combinatoria",
+   "label": "Análise Combinatória"
+  },
+  {
+   "value": "his-antiguidade",
+   "label": "Antiguidade"
+  },
+  {
+   "value": "por-argumentacao",
+   "label": "Argumentação"
+  },
+  {
+   "value": "art-arte-e-sociedade",
+   "label": "Arte e sociedade"
+  },
+  {
+   "value": "ref-estuda-5-5712",
+   "label": "Brasil"
+  },
+  {
+   "value": "his-brasil-colonial",
+   "label": "Brasil colonial"
+  },
+  {
+   "value": "his-brasil-imperio",
+   "label": "Brasil império"
+  },
+  {
+   "value": "his-brasil-republicano",
+   "label": "Brasil republicano"
+  },
+  {
+   "value": "fis-termologia",
+   "label": "Calor e termodinâmica"
+  },
+  {
+   "value": "geo-cartografia-e-geotecnologias",
+   "label": "Cartografia e geotecnologias"
+  },
+  {
+   "value": "qui-cinetica-e-equilibrio",
+   "label": "Cinética e equilíbrio químico"
+  },
+  {
+   "value": "bio-celula-e-metabolismo",
+   "label": "Citologia e metabolismo"
+  },
+  {
+   "value": "por-coesao-coerencia-e-progressao",
+   "label": "Coesão, coerência e progressão textual"
+  },
+  {
+   "value": "lem-compreensao-de-texto",
+   "label": "Compreensão de texto em língua estrangeira"
+  },
+  {
+   "value": "geo-conceitos-geograficos",
+   "label": "Conceitos geográficos"
+  },
+  {
+   "value": "fil-conhecimento-e-ciencia",
+   "label": "Conhecimento e ciência"
+  },
+  {
+   "value": "bio-corpo-humano-e-saude",
+   "label": "Corpo humano e saúde"
+  },
+  {
+   "value": "edf-corpo-cultura-e-sociedade",
+   "label": "Corpo, cultura e sociedade"
+  },
+  {
+   "value": "ref-estuda-236-5906",
+   "label": "Cultura"
+  },
+  {
+   "value": "ref-estuda-10696-6289",
+   "label": "Cultura Corporal"
+  },
+  {
+   "value": "soc-cultura-e-identidade",
+   "label": "Cultura e identidade"
+  },
+  {
+   "value": "his-cultura-memoria-e-historiografia",
+   "label": "Cultura, memória e historiografia"
+  },
+  {
+   "value": "bio-ecologia",
+   "label": "Ecologia e meio ambiente"
+  },
+  {
+   "value": "geo-economia-e-globalizacao",
+   "label": "Economia e globalização"
+  },
+  {
+   "value": "fis-eletricidade-e-magnetismo",
+   "label": "Eletricidade e magnetismo"
+  },
+  {
+   "value": "qui-energia-nas-transformacoes",
+   "label": "Energia nas transformações químicas"
+  },
+  {
+   "value": "geo-espaco-agrario",
+   "label": "Espaço agrário"
+  },
+  {
+   "value": "geo-espaco-urbano",
+   "label": "Espaço urbano"
+  },
+  {
+   "value": "edf-esporte-e-sociedade",
+   "label": "Esporte e sociedade"
+  },
+  {
+   "value": "mt-estatistica",
+   "label": "Estatística"
+  },
+  {
+   "value": "fil-etica-e-justica",
+   "label": "Ética e justiça"
+  },
+  {
+   "value": "bio-evolucao-e-origem-da-vida",
+   "label": "Evolução e origem da vida"
+  },
+  {
+   "value": "fil-filosofia-antiga",
+   "label": "Filosofia antiga"
+  },
+  {
+   "value": "fil-filosofia-contemporanea",
+   "label": "Filosofia contemporânea"
+  },
+  {
+   "value": "fil-filosofia-medieval-e-moderna",
+   "label": "Filosofia medieval e moderna"
+  },
+  {
+   "value": "fis-fisica-moderna",
+   "label": "Física moderna e radiação"
+  },
+  {
+   "value": "por-generos-e-suportes-textuais",
+   "label": "Gêneros e suportes textuais"
+  },
+  {
+   "value": "bio-genetica-e-biotecnologia",
+   "label": "Genética e biotecnologia"
+  },
+  {
+   "value": "mt-geometria-analitica",
+   "label": "Geometria analítica"
+  },
+  {
+   "value": "mt-geometria-espacial",
+   "label": "Geometria espacial"
+  },
+  {
+   "value": "mt-geometria-plana",
+   "label": "Geometria plana"
+  },
+  {
+   "value": "geo-geopolitica-e-territorio",
+   "label": "Geopolítica e território"
+  },
+  {
+   "value": "ref-estuda-10-5749",
+   "label": "Gráficos - Leitura e interpretação"
+  },
+  {
+   "value": "fis-grandezas-e-medidas",
+   "label": "Grandezas e medidas em Física"
+  },
+  {
+   "value": "his-america",
+   "label": "História da América"
+  },
+  {
+   "value": "art-historia-da-arte",
+   "label": "História da arte"
+  },
+  {
+   "value": "his-idade-media",
+   "label": "Idade Média"
+  },
+  {
+   "value": "his-idade-moderna",
+   "label": "Idade Moderna"
+  },
+  {
+   "value": "por-leitura-e-interpretacao",
+   "label": "Leitura e interpretação de textos"
+  },
+  {
+   "value": "lem-linguagem-cultura-e-identidade",
+   "label": "Língua, cultura e identidade em língua estrangeira"
+  },
+  {
+   "value": "art-linguagens-artisticas",
+   "label": "Linguagens artísticas"
+  },
+  {
+   "value": "lit-literatura-e-sociedade",
+   "label": "Literatura e sociedade"
+  },
+  {
+   "value": "qui-materia-e-propriedades",
+   "label": "Matéria, propriedades e ligações"
+  },
+  {
+   "value": "fis-mecanica",
+   "label": "Mecânica"
+  },
+  {
+   "value": "lit-movimentos-literarios",
+   "label": "Movimentos literários"
+  },
+  {
+   "value": "his-mundo-contemporaneo",
+   "label": "Mundo contemporâneo"
+  },
+  {
+   "value": "geo-natureza-e-dinamicas-ambientais",
+   "label": "Natureza e dinâmicas ambientais"
+  },
+  {
+   "value": "mt-numeros-e-operacoes",
+   "label": "Números e operações"
+  },
+  {
+   "value": "fis-ondas-e-optica",
+   "label": "Ondas, som e óptica"
+  },
+  {
+   "value": "soc-poder-estado-e-cidadania",
+   "label": "Poder, Estado e cidadania"
+  },
+  {
+   "value": "fil-politica-e-estado",
+   "label": "Política e Estado"
+  },
+  {
+   "value": "geo-populacao-e-migracoes",
+   "label": "População e migrações"
+  },
+  {
+   "value": "edf-praticas-corporais-e-saude",
+   "label": "Práticas corporais e saúde"
+  },
+  {
+   "value": "mt-conteudo-probabilidade",
+   "label": "Probabilidade"
+  },
+  {
+   "value": "geo-questoes-ambientais",
+   "label": "Questões ambientais"
+  },
+  {
+   "value": "tag-questoes-de-genero",
+   "label": "Questões de gênero"
+  },
+  {
+   "value": "qui-quimica-organica",
+   "label": "Química orgânica"
+  },
+  {
+   "value": "qui-quimica-ambiente-e-cotidiano",
+   "label": "Química, ambiente e cotidiano"
+  },
+  {
+   "value": "mt-proporcionalidade",
+   "label": "Razão, proporção e porcentagem"
+  },
+  {
+   "value": "por-recursos-expressivos",
+   "label": "Recursos expressivos e efeitos de sentido"
+  },
+  {
+   "value": "bio-seres-vivos-e-fisiologia",
+   "label": "Seres vivos e fisiologia"
+  },
+  {
+   "value": "ref-estuda-236-2627",
+   "label": "Socialização e Instituições Sociais"
+  },
+  {
+   "value": "qui-solucoes-e-agua",
+   "label": "Soluções, água, ácidos e bases"
+  },
+  {
+   "value": "ref-estuda-11-2641",
+   "label": "Temática (Filosofia)"
+  },
+  {
+   "value": "ref-estuda-1-2549",
+   "label": "Temática (História)"
+  },
+  {
+   "value": "lit-teoria-literaria",
+   "label": "Teoria literária"
+  },
+  {
+   "value": "soc-teoria-sociologica",
+   "label": "Teoria sociológica"
+  },
+  {
+   "value": "ref-estuda-10-5718",
+   "label": "Termologia"
+  },
+  {
+   "value": "soc-trabalho-e-desigualdade",
+   "label": "Trabalho e desigualdade"
+  },
+  {
+   "value": "qui-transformacoes-e-estequiometria",
+   "label": "Transformações químicas e estequiometria"
+  },
+  {
+   "value": "por-variacao-linguistica",
+   "label": "Variação linguística"
+  },
+  {
+   "value": "soc-vida-social-e-cotidiano",
+   "label": "Vida social e cotidiano"
+  },
+  {
+   "value": "lem-recursos-linguisticos",
+   "label": "Vocabulário e estruturas em língua estrangeira"
+  }
+ ]
+}

@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Dados locais de estudo (criados/atualizados automaticamente pelo app)
+data/progress.csv
+data/activity.csv
+data/schedule.csv
+data/*.corrompido
+data/*.tmp
+
+# Artefatos pesados/locais de pesquisa (não versionados)
+_research/checklist-site.pdf
+_research/pdf_raw.json
+_research/page_*.html
+_research/sitemap.xml
+_research/js/
+_research/js_provas/
+_research/*.txt

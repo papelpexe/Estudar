@@ -107,7 +107,7 @@ Os três arquivos são gravados com pandas e escrita atômica; se algum CSV esti
 │   └── schedule.csv        # cronograma semanal (matérias por dia da semana)
 ├── tools/
 │   └── build_data.py       # gera data/checklist.json a partir de _research/
-└── _research/              # PDF extraído, índices do ENEM Wiki, scripts de apoio e testes
+└── _research/              # scripts de extração/apoio, testes e índices do ENEM Wiki
 ```
 
 ## API local
@@ -144,3 +144,6 @@ python -X utf8 _research/test_app.py
   ```
 
   O script usa os arquivos de `_research/` (`checklist_raw.json`, `articles.json`, `lists_index.json`, `qb_options.json`) e valida que os 167 conteúdos têm 4 ações com links `https://`, além de conferir contagens de conteúdos, tópicos e vídeos.
+
+- O repositório versiona os scripts e os JSONs de entrada de `_research/`, mas não o PDF original nem os caches pesados de raspagem (listados no `.gitignore`). Para refazer a extração desde o PDF, coloque o arquivo em `_research/checklist-site.pdf` e rode `extract_pdf.py` e `parse_checklist.py` antes de `tools/build_data.py`.
+- Os arquivos `data/progress.csv`, `data/activity.csv` e `data/schedule.csv` são dados locais de estudo: ficam fora do Git e são criados automaticamente pelo servidor ao iniciar.
