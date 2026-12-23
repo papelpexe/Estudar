@@ -20,11 +20,33 @@ Plataforma local de estudos baseada no PDF **Checklist ENEM 2027 – Plataforma 
    python -X utf8 app.py --open      # inicia e abre o navegador
    python -X utf8 app.py             # inicia sem abrir o navegador
    python -X utf8 app.py --port 5080 # usa outra porta
+   python -X utf8 app.py --lan --open # libera o acesso pelo celular na mesma rede
    ```
 
    Se a porta padrão (5050) estiver ocupada, o programa tenta as portas seguintes. Se o próprio app já estiver rodando, ele apenas abre o navegador na instância existente.
 
 > A internet é opcional para usar o checklist: ela é necessária para abrir os links externos (YouTube e ENEM Wiki) e é usada, sem bloquear a inicialização, para verificar e baixar atualizações do projeto.
+
+## Abrir no celular
+
+O jeito mais simples é deixar o celular e o computador na **mesma rede Wi-Fi**:
+
+1. No computador, dê um duplo clique em **`iniciar_celular.bat`**.
+2. O terminal mostra um ou mais endereços parecidos com `http://192.168.x.x:5050/` (o IP do seu PC na rede).
+3. Abra esse endereço no navegador do celular. A tela é a mesma do computador e o progresso continua salvo nos CSVs do PC — celular e computador compartilham os mesmos dados.
+4. Se o Windows perguntar se o Python pode acessar a rede, marque **Redes privadas** e clique em **Permitir acesso**. O computador precisa ficar ligado com a janela do servidor aberta; se o celular não conectar, confira se o Wi-Fi do PC está como rede privada e libere o Python no Firewall do Windows.
+
+Também dá para iniciar manualmente:
+
+```powershell
+python -X utf8 app.py --lan --open                     # aceita conexões da rede local
+python -X utf8 app.py --host 192.168.x.x --port 5050   # escuta só em um endereço específico
+```
+
+- O modo normal (`iniciar.bat`) continua aceitando conexões apenas do próprio computador (`127.0.0.1`).
+- **Atenção**: o app não tem login nem senha. Enquanto o modo celular estiver ativo, qualquer aparelho conectado à mesma rede que souber o endereço consegue ver e alterar o progresso. Use só em rede confiável e feche o terminal (`Ctrl+C`) quando terminar.
+- Se já houver uma instância aberta só no computador, feche-a antes de abrir o `iniciar_celular.bat`; o script avisa caso isso aconteça.
+- **Fora de casa**: a opção mais privada é instalar uma VPN como o **Tailscale** no PC e no celular (mesma conta). Com o `iniciar_celular.bat` ativo, o IP `100.x.x.x` do PC aparece na lista de endereços do terminal; abra `http://<IP-Tailscale-do-PC>:5050/` no celular. Evite expor o servidor diretamente na internet aberta sem autenticação.
 
 ## O que a plataforma oferece
 
@@ -112,6 +134,7 @@ cd Estudar
 .
 ├── app.py                  # servidor Flask + persistência com pandas + API + checagem de atualização
 ├── iniciar.bat             # chama atualizar.bat, inicia o servidor e abre o navegador
+├── iniciar_celular.bat     # inicia em modo rede local (--lan) para abrir no celular
 ├── atualizar.bat           # baixa atualizações via git pull --ff-only (e reinstala dependências se mudarem)
 ├── requirements.txt
 ├── static/
@@ -133,7 +156,7 @@ cd Estudar
 | Método | Rota | Descrição |
 | --- | --- | --- |
 | `GET` | `/` | Interface |
-| `GET` | `/api/health` | Verificação do servidor |
+| `GET` | `/api/health` | Verificação do servidor e do host de escuta (`host`) |
 | `GET` | `/api/data` | Checklist completo (matérias, conteúdos, ações e links) |
 | `GET` | `/api/update` | Verifica se o GitHub tem commits à frente do clone local: `{ "status": "up_to_date" \| "update_available" \| "local_ahead" \| "not_git" \| "unavailable", "update_available": bool, "current", "latest", "latest_message", "latest_date", "compare_url", "repo_url", "checked_at" }` |
 | `GET` | `/api/progress` | Progresso atual: `{ "done": { "<content_id>": ["action:videoaula", ...] }, "saved_at": "..." }` |

@@ -1,9 +1,11 @@
 """Testes do backend: API, ordem do PDF, persistência em CSV via pandas,
 calendário de atividade e cronograma semanal.
 """
+import contextlib
 import io
 import json
 import shutil
+import socket
 import sys
 import tempfile
 from datetime import date
@@ -488,5 +490,56 @@ finally:
     app_module._fetch_latest_commit = real_latest
     app_module._fetch_ahead_by = real_ahead
     reset_update_cache()
+
+# ===========================================================================
+# 6) Acesso pelo celular (modo rede local)
+# ===========================================================================
+print("== celular: modo rede local")
+check(app_module._probe_host("0.0.0.0") == "127.0.0.1", "0.0.0.0 é sondado via 127.0.0.1")
+check(app_module._probe_host("::") == "127.0.0.1", "endereço IPv6 amplo é sondado via 127.0.0.1")
+check(app_module._probe_host("192.168.1.42") == "192.168.1.42", "IP específico é mantido")
+check(app_module._probe_host("") == "127.0.0.1", "host vazio cai para 127.0.0.1")
+
+ips = app_module.lan_ips()
+check(isinstance(ips, list), "lan_ips retorna lista")
+check(all(not ip.startswith("127.") and not ip.startswith("169.254.") for ip in ips), "lan_ips ignora loopback e link-local")
+
+real_lan_ips = app_module.lan_ips
+try:
+    app_module.lan_ips = lambda: ["192.168.1.42"]
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        urls = app_module._print_lan_urls(5050)
+    text_out = out.getvalue()
+    check(urls == ["http://192.168.1.42:5050/"], "URL do celular montada com IP e porta")
+    check("http://192.168.1.42:5050/" in text_out and "Firewall" in text_out, "instruções de celular e firewall exibidas")
+
+    app_module.lan_ips = lambda: []
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        urls = app_module._print_lan_urls(5050)
+    check(urls == [] and "Não foi possível descobrir o IP" in out.getvalue(), "sem rede local, avisa sem quebrar")
+finally:
+    app_module.lan_ips = real_lan_ips
+
+with tempfile.TemporaryDirectory() as tmp:
+    app_module.PROGRESS_FILE = Path(tmp) / "progress.csv"
+    lan_app = app_module.create_app(checklist)
+    client = lan_app.test_client()
+    check(client.get("/api/health").get_json().get("host") == "127.0.0.1", "health informa host local por padrão")
+    lan_app.config["BIND_HOST"] = "0.0.0.0"
+    check(client.get("/api/health").get_json().get("host") == "0.0.0.0", "health informa host de escuta do modo LAN")
+    r = client.get("/api/data")
+    check(r.status_code == 200, "App continua respondendo no modo LAN")
+
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as srv:
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    busy_port = srv.getsockname()[1]
+    check(app_module.port_in_use(busy_port, "0.0.0.0") is True, "porta ocupada é detectada no modo LAN")
+with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+    sock.bind(("127.0.0.1", 0))
+    free_port = sock.getsockname()[1]
+check(app_module.port_in_use(free_port, "0.0.0.0") is False, "porta livre é aceita no bind 0.0.0.0")
 
 print("\nTodos os testes passaram.")

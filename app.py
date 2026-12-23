@@ -4,6 +4,8 @@ Uso, na raiz do projeto:
     python -X utf8 app.py            # inicia em http://127.0.0.1:5050
     python -X utf8 app.py --open     # inicia e abre o navegador
     python -X utf8 app.py --port 5080
+    python -X utf8 app.py --lan      # libera acesso para celular na mesma rede/Wi-Fi
+    python -X utf8 app.py --host 0.0.0.0   # equivalente a --lan
 
 Persistência (pandas, arquivos CSV na pasta data/):
     progress.csv : progresso atual (uma linha por ação/tópico do checklist)
@@ -51,6 +53,7 @@ PROGRESS_FILE = DATA_DIR / "progress.csv"
 APP_ID = "checklist-enem-2027"
 DEFAULT_PORT = 5050
 HOST = "127.0.0.1"
+LAN_HOST = "0.0.0.0"
 
 WEEKDAYS = ("seg", "ter", "qua", "qui", "sex", "sab", "dom")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -667,7 +670,14 @@ def create_app(checklist: dict | None = None) -> Flask:
 
     @app.get("/api/health")
     def health():
-        return jsonify({"ok": True, "app": APP_ID, "version": checklist["meta"].get("version", 1)})
+        return jsonify(
+            {
+                "ok": True,
+                "app": APP_ID,
+                "version": checklist["meta"].get("version", 1),
+                "host": app.config.get("BIND_HOST", HOST),
+            }
+        )
 
     @app.get("/api/update")
     def api_update():
@@ -766,27 +776,50 @@ def create_app(checklist: dict | None = None) -> Flask:
 
 
 # ------------------------------------------------------------------------ runner
-def port_in_use(port: int) -> bool:
+def _probe_host(bind_host: str) -> str:
+    """Endereço usado para falar com o próprio servidor (0.0.0.0 não é um destino)."""
+    host = (bind_host or HOST).strip()
+    return "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+
+
+def port_in_use(port: int, host: str = HOST) -> bool:
+    probe = _probe_host(host)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(0.25)
-        return sock.connect_ex((HOST, port)) == 0
+        if sock.connect_ex((probe, port)) == 0:
+            return True
+    if probe != host:
+        # Em bind amplo (0.0.0.0), confirma se a porta ainda pode ser reservada.
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            try:
+                sock.bind((host, port))
+            except OSError:
+                return True
+    return False
 
 
-def is_our_server(port: int) -> bool:
+def _health_info(port: int, host: str = HOST) -> dict | None:
+    probe = _probe_host(host)
     try:
-        with urllib.request.urlopen(f"http://{HOST}:{port}/api/health", timeout=0.7) as resp:
+        with urllib.request.urlopen(f"http://{probe}:{port}/api/health", timeout=0.7) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-            return isinstance(data, dict) and data.get("app") == APP_ID
+        if isinstance(data, dict) and data.get("app") == APP_ID:
+            return data
     except Exception:
-        return False
+        pass
+    return None
 
 
-def resolve_port(preferred: int) -> tuple[int, bool]:
+def is_our_server(port: int, host: str = HOST) -> bool:
+    return _health_info(port, host) is not None
+
+
+def resolve_port(preferred: int, host: str = HOST) -> tuple[int, bool]:
     """Retorna (porta, ja_rodando)."""
     for offset in range(0, 20):
         port = preferred + offset
-        if port_in_use(port):
-            if is_our_server(port):
+        if port_in_use(port, host):
+            if is_our_server(port, host):
                 return port, True
             continue
         return port, False
@@ -794,6 +827,43 @@ def resolve_port(preferred: int) -> tuple[int, bool]:
         f"Nenhuma porta livre entre {preferred} e {preferred + 19}. "
         "Use --port para escolher outra porta."
     )
+
+
+def lan_ips() -> list[str]:
+    """IPs IPv4 deste computador visíveis na rede local (Wi-Fi/Ethernet/VPN)."""
+    candidates: list[str] = []
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(0.2)
+            # UDP connect não envia pacote; serve apenas para descobrir a interface de saída.
+            sock.connect(("8.8.8.8", 80))
+            candidates.append(sock.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            candidates.append(info[4][0])
+    except OSError:
+        pass
+    ips: list[str] = []
+    for ip in candidates:
+        if not ip or ip in ips or ip.startswith("127.") or ip.startswith("169.254.") or ip == "0.0.0.0":
+            continue
+        ips.append(ip)
+    return ips
+
+
+def _print_lan_urls(port: int) -> list[str]:
+    urls = [f"http://{ip}:{port}/" for ip in lan_ips()]
+    if urls:
+        print("  No celular (conecte no mesmo Wi-Fi/rede):")
+        for url in urls:
+            print(f"    {url}")
+        print("  Se não conectar, permita o Python no Firewall do Windows (redes privadas).")
+    else:
+        print("  Não foi possível descobrir o IP deste computador na rede local.")
+        print("  Verifique se o Wi-Fi está conectado e tente novamente.")
+    return urls
 
 
 def main() -> None:
@@ -805,25 +875,55 @@ def main() -> None:
         default=int(os.environ.get("PORT", DEFAULT_PORT)),
         help=f"porta HTTP (padrão: {DEFAULT_PORT} ou variável de ambiente PORT)",
     )
+    host_group = parser.add_mutually_exclusive_group()
+    host_group.add_argument(
+        "--lan",
+        action="store_true",
+        help="libera o acesso pelo celular na mesma rede Wi-Fi (equivale a --host 0.0.0.0)",
+    )
+    host_group.add_argument(
+        "--host",
+        default=os.environ.get("APP_HOST", HOST),
+        help=f"endereço de escuta (padrão: {HOST}; use 0.0.0.0 ou --lan para a rede local)",
+    )
     args = parser.parse_args()
 
+    bind_host = (LAN_HOST if args.lan else args.host or HOST).strip()
+    lan_mode = bind_host not in ("127.0.0.1", "localhost", "")
     checklist = load_checklist()
-    port, running = resolve_port(args.port)
-    url = f"http://{HOST}:{port}/"
+    port, running = resolve_port(args.port, bind_host)
+    local_url = f"http://{_probe_host(bind_host)}:{port}/"
 
     if running:
-        print(f"O Checklist ENEM 2027 já está rodando em {url}")
+        info = _health_info(port, bind_host) or {}
+        existing_host = str(info.get("host") or HOST)
+        existing_lan = existing_host not in ("127.0.0.1", "localhost", "")
+        if lan_mode and not existing_lan:
+            print(f"O Checklist ENEM 2027 já está rodando, mas só neste computador ({local_url}).")
+            print("Feche o terminal onde ele está aberto (Ctrl+C) e execute este comando novamente")
+            print("para liberar o acesso pelo celular.")
+            raise SystemExit(1)
+        print(f"O Checklist ENEM 2027 já está rodando em {local_url}")
+        if lan_mode:
+            _print_lan_urls(port)
         if args.open:
-            webbrowser.open(url)
+            webbrowser.open(local_url)
         return
 
     app = create_app(checklist)
+    app.config["BIND_HOST"] = bind_host
     if port != args.port:
         print(f"A porta {args.port} está em uso; usando a porta {port}.")
 
     print("=" * 64)
     print("  Checklist ENEM 2027 · Plataforma de Estudos")
-    print(f"  Abra no navegador: {url}")
+    if lan_mode:
+        print(f"  Neste computador: {local_url}")
+        print("  Modo celular ativado (aceita conexões da rede local).")
+        _print_lan_urls(port)
+        print("  Atenção: sem senha — use apenas em redes confiáveis.")
+    else:
+        print(f"  Abra no navegador: {local_url}")
     print("  Progresso salvo em: data\\progress.csv")
     print("  Calendário em: data\\activity.csv | Cronograma em: data\\schedule.csv")
     print("  Pressione Ctrl+C para encerrar.")
@@ -831,13 +931,13 @@ def main() -> None:
     sys.stdout.flush()
 
     if args.open:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.8, lambda: webbrowser.open(local_url)).start()
 
     logging.getLogger("werkzeug").setLevel(logging.WARNING)
     try:
-        app.run(host=HOST, port=port, debug=False, threaded=True, use_reloader=False)
+        app.run(host=bind_host, port=port, debug=False, threaded=True, use_reloader=False)
     except OSError as exc:
-        raise SystemExit(f"Não foi possível iniciar o servidor na porta {port}: {exc}")
+        raise SystemExit(f"Não foi possível iniciar o servidor em {bind_host}:{port}: {exc}")
 
 
 if __name__ == "__main__":
